@@ -1,11 +1,8 @@
 const Database = require('better-sqlite3');
 const path = require('path');
 
-const dbPath = path.join(__dirname, '..', 'attendance.db');
+const dbPath = path.join(__dirname, 'attendance.db');
 const db = new Database(dbPath);
-
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS sessions (
@@ -22,7 +19,6 @@ db.exec(`
     student_id TEXT NOT NULL,
     student_name TEXT NOT NULL,
     marked_at TEXT NOT NULL,
-    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
     UNIQUE(session_id, student_id)
   );
 `);
