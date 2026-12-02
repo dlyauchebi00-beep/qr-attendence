@@ -1,21 +1,31 @@
 const checkInForm = document.getElementById('checkin-form');
 const studentNameInput = document.getElementById('student-name');
+const studentGroupSelect = document.getElementById('student-group');
 const studentIdInput = document.getElementById('student-id');
 const autoIdBadge = document.getElementById('auto-id-badge');
 const statusBox = document.getElementById('checkin-status');
 const submitBtn = document.getElementById('checkin-submit-btn');
 const sessionInfoEl = document.getElementById('session-info');
 
-const STORAGE_KEY_BY_NAME = 'qr_attendance_student_ids_v1';
-const STORAGE_KEY_LAST_NAME = 'qr_attendance_last_student_name_v1';
+const STORAGE_KEY_BY_NAME = 'qr_attendance_student_profile_v2';
+const STORAGE_KEY_LAST_NAME = 'qr_attendance_last_student_name_v2';
 
 const params = new URLSearchParams(window.location.search);
 const sessionId = (params.get('sessionId') || '').trim();
 const token = (params.get('token') || '').trim();
 
 let loadedSessionText = '';
+let lookupTimer = null;
 
-function loadIdMap() {
+function formatCleanName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ');
+}
+
+function normalizeNameKey(name) {
+  return formatCleanName(name).toLowerCase();
+}
+
+function loadProfileMap() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_BY_NAME);
     const parsed = raw ? JSON.parse(raw) : {};
@@ -25,63 +35,118 @@ function loadIdMap() {
   }
 }
 
-function saveIdMap(map) {
+function saveProfileMap(map) {
   try {
     localStorage.setItem(STORAGE_KEY_BY_NAME, JSON.stringify(map));
   } catch (err) {
   }
 }
 
-function normalizeNameKey(name) {
-  return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+function fallbackDeterministicId(cleanName) {
+  let hash = 2166136261;
+  const str = cleanName.toLowerCase();
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const num = (Math.abs(hash) % 900000) + 100000;
+  return `STU-${num}`;
 }
 
-function formatCleanName(name) {
-  return String(name || '').trim().replace(/\s+/g, ' ');
-}
-
-function generateStudentId() {
-  const randomNum = Math.floor(100000 + Math.random() * 900000);
-  return `STU-${randomNum}`;
-}
-
-function setStudentIdDisplay(id, isExisting = false) {
+function applyStudentDisplay({ id, groupName, noteText }) {
   if (studentIdInput) {
-    studentIdInput.value = id;
+    studentIdInput.value = id || '';
     studentIdInput.readOnly = true;
   }
+  if (studentGroupSelect && groupName) {
+    const exists = Array.from(studentGroupSelect.options).some((opt) => opt.value === groupName);
+    if (exists) {
+      studentGroupSelect.value = groupName;
+    }
+  }
   if (autoIdBadge) {
-    autoIdBadge.textContent = id
-      ? (isExisting ? `Сақталған ID: ${id}` : `Жаңа ID берілді: ${id}`)
-      : 'Аты-жөнді жазғанда ID автоматты шығады';
+    autoIdBadge.textContent = noteText || 'Аты-жөнді жазғанда ID мен топ автоматты шығады';
   }
 }
 
-function syncIdForName(rawName, createIfMissing = true) {
+async function resolveStudentProfile(rawName) {
   const cleanName = formatCleanName(rawName);
   const key = normalizeNameKey(cleanName);
 
-  if (!key) {
-    setStudentIdDisplay('', false);
-    return '';
+  if (key.length < 2) {
+    applyStudentDisplay({
+      id: '',
+      groupName: '',
+      noteText: 'Аты-жөнді жазғанда ID мен топ автоматты шығады'
+    });
+    return null;
   }
 
-  const map = loadIdMap();
-  if (map[key]) {
-    setStudentIdDisplay(map[key], true);
-    return map[key];
+  const map = loadProfileMap();
+  if (map[key] && map[key].id) {
+    applyStudentDisplay({
+      id: map[key].id,
+      groupName: map[key].groupName || (studentGroupSelect ? studentGroupSelect.value : 'SW-511b'),
+      noteText: `Сақталған ID: ${map[key].id} | Топ: ${map[key].groupName || 'SW-511b'}`
+    });
+  } else {
+    const tempId = fallbackDeterministicId(cleanName);
+    applyStudentDisplay({
+      id: tempId,
+      groupName: studentGroupSelect ? studentGroupSelect.value : 'SW-511b',
+      noteText: `ID: ${tempId} | Топ тексерілуде...`
+    });
   }
 
-  if (!createIfMissing) {
-    setStudentIdDisplay('', false);
-    return '';
+  try {
+    const res = await fetch(`/api/students/lookup?name=${encodeURIComponent(cleanName)}`, {
+      cache: 'no-store'
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.student) {
+        const currentKey = normalizeNameKey(studentNameInput ? studentNameInput.value : '');
+        if (currentKey !== key) {
+          return data.student;
+        }
+
+        const resolvedId = data.student.studentId;
+        const resolvedGroup = data.student.groupName || (studentGroupSelect ? studentGroupSelect.value : 'SW-511b');
+
+        map[key] = {
+          id: resolvedId,
+          groupName: resolvedGroup
+        };
+        saveProfileMap(map);
+
+        applyStudentDisplay({
+          id: resolvedId,
+          groupName: resolvedGroup,
+          noteText: data.student.fromRoster
+            ? `Тізімнен табылды — ID: ${resolvedId} | Топ: ${resolvedGroup}`
+            : `ID: ${resolvedId} | Топ: ${resolvedGroup}`
+        });
+
+        return {
+          studentId: resolvedId,
+          groupName: resolvedGroup
+        };
+      }
+    }
+  } catch (err) {
   }
 
-  const newId = generateStudentId();
-  map[key] = newId;
-  saveIdMap(map);
-  setStudentIdDisplay(newId, false);
-  return newId;
+  const currentMap = loadProfileMap();
+  const finalId = (currentMap[key] && currentMap[key].id) || fallbackDeterministicId(cleanName);
+  const finalGroup = (currentMap[key] && currentMap[key].groupName) || (studentGroupSelect ? studentGroupSelect.value : 'SW-511b');
+
+  currentMap[key] = { id: finalId, groupName: finalGroup };
+  saveProfileMap(currentMap);
+
+  return {
+    studentId: finalId,
+    groupName: finalGroup
+  };
 }
 
 function setSessionText(text, isLoaded = false) {
@@ -142,7 +207,7 @@ function initSavedStudent() {
     const lastName = localStorage.getItem(STORAGE_KEY_LAST_NAME);
     if (lastName && studentNameInput) {
       studentNameInput.value = lastName;
-      syncIdForName(lastName, true);
+      resolveStudentProfile(lastName);
     }
   } catch (err) {
   }
@@ -150,19 +215,35 @@ function initSavedStudent() {
 
 if (studentNameInput) {
   studentNameInput.addEventListener('input', () => {
-    const val = studentNameInput.value.trim();
-    if (val.length >= 2) {
-      syncIdForName(val, true);
-    } else {
-      syncIdForName(val, false);
-    }
+    clearTimeout(lookupTimer);
+    lookupTimer = setTimeout(() => {
+      resolveStudentProfile(studentNameInput.value);
+    }, 180);
   });
 
   studentNameInput.addEventListener('blur', () => {
-    const val = studentNameInput.value.trim();
-    if (val.length >= 2) {
-      syncIdForName(val, true);
-    }
+    clearTimeout(lookupTimer);
+    resolveStudentProfile(studentNameInput.value);
+  });
+}
+
+if (studentGroupSelect && studentNameInput) {
+  studentGroupSelect.addEventListener('change', () => {
+    const cleanName = formatCleanName(studentNameInput.value);
+    const key = normalizeNameKey(cleanName);
+    if (!key) return;
+    const map = loadProfileMap();
+    const existingId = (map[key] && map[key].id) || fallbackDeterministicId(cleanName);
+    map[key] = {
+      id: existingId,
+      groupName: studentGroupSelect.value
+    };
+    saveProfileMap(map);
+    applyStudentDisplay({
+      id: existingId,
+      groupName: studentGroupSelect.value,
+      noteText: `ID: ${existingId} | Топ: ${studentGroupSelect.value}`
+    });
   });
 }
 
@@ -176,10 +257,15 @@ if (checkInForm) {
       return;
     }
 
-    const assignedId = syncIdForName(cleanName, true);
+    const profile = await resolveStudentProfile(cleanName);
+    const assignedId = (profile && profile.studentId) || (studentIdInput && studentIdInput.value) || fallbackDeterministicId(cleanName);
+    const assignedGroup = (profile && profile.groupName) || (studentGroupSelect && studentGroupSelect.value) || 'SW-511b';
 
     try {
       localStorage.setItem(STORAGE_KEY_LAST_NAME, cleanName);
+      const map = loadProfileMap();
+      map[normalizeNameKey(cleanName)] = { id: assignedId, groupName: assignedGroup };
+      saveProfileMap(map);
     } catch (err) {
     }
 
@@ -198,7 +284,8 @@ if (checkInForm) {
           sessionId,
           token,
           studentId: assignedId,
-          studentName: cleanName
+          studentName: cleanName,
+          groupName: assignedGroup
         })
       });
 
@@ -206,7 +293,11 @@ if (checkInForm) {
       if (!res.ok) {
         showStatus(data.error || 'Белгілену сәтсіз аяқталды.', true);
       } else {
-        showStatus(`Белгіленді! ${data.message || 'Сабаққа қатысуыңыз тіркелді.'} (ID: ${assignedId})`, false);
+        const badgeStatus = data.record && data.record.status ? ` [${data.record.status}]` : '';
+        showStatus(
+          `${data.message || 'Белгіленді!'}${badgeStatus} (ID: ${assignedId}, Топ: ${assignedGroup})`,
+          false
+        );
       }
 
       await loadSessionDetails();
