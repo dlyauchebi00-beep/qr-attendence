@@ -1,0 +1,13 @@
+{
+  "name": "qr-attendance-system",
+  "version": "1.0.0",
+  "description": "QR-код арқылы студенттердің сабаққа қатысуын бақылау жүйесі",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.0.0",
+    "express": "^4.21.0"
+  }
+}
