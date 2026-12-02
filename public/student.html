@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Студентті белгілеу — QR қатысу</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>Сабаққа қатысуды белгілеу</h1>
+      <nav class="nav-links">
+        <a href="/">Басты бет</a>
+        <a href="/teacher.html">Оқытушы панелі</a>
+      </nav>
+    </header>
+
+    <div class="card">
+      <h2>1. QR-кодты сканерлеу (қажет болса)</h2>
+      <p style="color: var(--muted); font-size: 0.92rem; margin-top: 4px;">
+        Егер сілтеме арқылы автоматты кірмесеңіз, камераны қосып QR-кодты оқытыңыз (HTTPS немесе localhost қажет).
+      </p>
+      <div style="margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" id="start-scan-btn">Камераны қосу</button>
+        <button type="button" class="secondary hidden" id="stop-scan-btn">Камераны өшіру</button>
+      </div>
+      <div id="qr-reader"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Студент деректері</h2>
+      <form id="checkin-form" style="margin-top: 14px;">
+        <div class="form-group">
+          <label for="student-id">Студенттік ID / нөмірі</label>
+          <input type="text" id="student-id" placeholder="Мысалы: 230145" required />
+        </div>
+
+        <div class="form-group">
+          <label for="student-name">Аты-жөні</label>
+          <input type="text" id="student-name" placeholder="Мысалы: Әлихан Нұрланұлы" required />
+        </div>
+
+        <input type="hidden" id="session-id" />
+        <input type="hidden" id="token" />
+
+        <p id="session-status" style="margin-bottom: 12px; font-size: 0.9rem; color: var(--muted);">
+          Сессия деректері күтілуде...
+        </p>
+
+        <button type="submit" id="submit-btn">Сабаққа белгілену</button>
+      </form>
+
+      <div id="result-box" class="alert hidden"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="/student.js"></script>
+</body>
+</html>
