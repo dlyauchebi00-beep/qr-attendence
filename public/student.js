@@ -1,135 +1,166 @@
-const checkinForm = document.getElementById('checkin-form');
-const studentIdInput = document.getElementById('student-id');
+const checkInForm = document.getElementById('checkin-form');
 const studentNameInput = document.getElementById('student-name');
-const sessionIdInput = document.getElementById('session-id');
-const tokenInput = document.getElementById('token');
-const sessionStatus = document.getElementById('session-status');
-const submitBtn = document.getElementById('submit-btn');
-const resultBox = document.getElementById('result-box');
+const studentIdInput = document.getElementById('student-id');
+const autoIdBadge = document.getElementById('auto-id-badge');
+const statusBox = document.getElementById('checkin-status');
+const submitBtn = document.getElementById('checkin-submit-btn');
 
-const startScanBtn = document.getElementById('start-scan-btn');
-const stopScanBtn = document.getElementById('stop-scan-btn');
-
-let html5QrCode = null;
-
-function showResult(type, message) {
-  resultBox.className = `alert ${type}`;
-  resultBox.textContent = message;
-  resultBox.classList.remove('hidden');
-}
-
-function applyUrlOrQrData(rawText) {
-  try {
-    const parsedUrl = new URL(rawText);
-    const sId = parsedUrl.searchParams.get('sessionId');
-    const tok = parsedUrl.searchParams.get('token');
-
-    if (sId && tok) {
-      sessionIdInput.value = sId;
-      tokenInput.value = tok;
-      sessionStatus.textContent = `Сессия анықталды: ${sId}`;
-      return true;
-    }
-  } catch (e) {
-  }
-  return false;
-}
+const STORAGE_KEY_BY_NAME = 'qr_attendance_student_ids_v1';
+const STORAGE_KEY_LAST_NAME = 'qr_attendance_last_student_name_v1';
 
 const params = new URLSearchParams(window.location.search);
-const initialSessionId = params.get('sessionId');
-const initialToken = params.get('token');
+const sessionId = params.get('sessionId') || '';
+const token = params.get('token') || '';
 
-if (initialSessionId && initialToken) {
-  sessionIdInput.value = initialSessionId;
-  tokenInput.value = initialToken;
-  sessionStatus.textContent = `Сессия анықталды: ${initialSessionId}`;
-} else {
-  sessionStatus.textContent = 'QR-кодты сканерлеңіз немесе оқытушы берген сілтемемен кіріңіз.';
-}
-
-const savedStudentId = localStorage.getItem('student_id');
-const savedStudentName = localStorage.getItem('student_name');
-if (savedStudentId) studentIdInput.value = savedStudentId;
-if (savedStudentName) studentNameInput.value = savedStudentName;
-
-startScanBtn.addEventListener('click', async () => {
-  if (!window.Html5Qrcode) {
-    showResult('error', 'QR сканер кітапханасы жүктелмеді.');
-    return;
-  }
-
+function loadIdMap() {
   try {
-    html5QrCode = new Html5Qrcode('qr-reader');
-    await html5QrCode.start(
-      { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 220, height: 220 } },
-      async (decodedText) => {
-        const ok = applyUrlOrQrData(decodedText);
-        if (ok) {
-          showResult('success', 'QR-код оқылды! Енді мәліметтеріңізді растап, батырманы басыңыз.');
-          await stopScanner();
-        }
-      },
-      () => {}
-    );
-
-    startScanBtn.classList.add('hidden');
-    stopScanBtn.classList.remove('hidden');
+    const raw = localStorage.getItem(STORAGE_KEY_BY_NAME);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
   } catch (err) {
-    showResult('error', 'Камераны қосу мүмкін болмады. Браузер рұқсатын және HTTPS қосылымын тексеріңіз.');
+    return {};
   }
-});
-
-async function stopScanner() {
-  if (html5QrCode && html5QrCode.isScanning) {
-    await html5QrCode.stop();
-    await html5QrCode.clear();
-  }
-  stopScanBtn.classList.add('hidden');
-  startScanBtn.classList.remove('hidden');
 }
 
-stopScanBtn.addEventListener('click', stopScanner);
+function saveIdMap(map) {
+  try {
+    localStorage.setItem(STORAGE_KEY_BY_NAME, JSON.stringify(map));
+  } catch (err) {
+  }
+}
 
-checkinForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
+function normalizeNameKey(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
 
-  const sessionId = sessionIdInput.value.trim();
-  const token = tokenInput.value.trim();
-  const studentId = studentIdInput.value.trim();
-  const studentName = studentNameInput.value.trim();
+function generateStudentId() {
+  const randomNum = Math.floor(100000 + Math.random() * 900000);
+  return `STU-${randomNum}`;
+}
 
-  if (!sessionId || !token) {
-    showResult('error', 'Белсенді QR-код табылмады. Жаңа QR-кодты сканерлеңіз.');
-    return;
+function setStudentIdDisplay(id, isExisting = false) {
+  if (studentIdInput) {
+    studentIdInput.value = id;
+    studentIdInput.readOnly = true;
+  }
+  if (autoIdBadge) {
+    autoIdBadge.textContent = id
+      ? (isExisting ? `Сақталған ID: ${id}` : `Жаңа ID берілді: ${id}`)
+      : 'Аты-жөнді жазғанда ID автоматты шығады';
+  }
+}
+
+function syncIdForName(rawName, createIfMissing = true) {
+  const cleanName = String(rawName || '').trim().replace(/\s+/g, ' ');
+  const key = normalizeNameKey(cleanName);
+
+  if (!key) {
+    setStudentIdDisplay('', false);
+    return '';
   }
 
-  submitBtn.disabled = true;
+  const map = loadIdMap();
+  if (map[key]) {
+    setStudentIdDisplay(map[key], true);
+    return map[key];
+  }
 
+  if (!createIfMissing) {
+    setStudentIdDisplay('', false);
+    return '';
+  }
+
+  const newId = generateStudentId();
+  map[key] = newId;
+  saveIdMap(map);
+  setStudentIdDisplay(newId, false);
+  return newId;
+}
+
+function showStatus(message, isError = false) {
+  if (!statusBox) return;
+  statusBox.textContent = message;
+  statusBox.classList.remove('hidden', 'error', 'success');
+  statusBox.classList.add(isError ? 'error' : 'success');
+}
+
+function initSavedStudent() {
   try {
-    const res = await fetch('/api/attendance/check-in', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, token, studentId, studentName })
-    });
+    const lastName = localStorage.getItem(STORAGE_KEY_LAST_NAME);
+    if (lastName && studentNameInput) {
+      studentNameInput.value = lastName;
+      syncIdForName(lastName, true);
+    }
+  } catch (err) {
+  }
+}
 
-    const data = await res.json();
-    if (!res.ok) {
-      showResult('error', data.error || 'Белгілену сәтсіз аяқталды.');
-      submitBtn.disabled = false;
+if (studentNameInput) {
+  studentNameInput.addEventListener('input', () => {
+    const val = studentNameInput.value.trim();
+    if (val.length >= 2) {
+      syncIdForName(val, true);
+    } else {
+      syncIdForName(val, false);
+    }
+  });
+
+  studentNameInput.addEventListener('blur', () => {
+    const val = studentNameInput.value.trim();
+    if (val.length >= 2) {
+      syncIdForName(val, true);
+    }
+  });
+}
+
+if (checkInForm) {
+  checkInForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const cleanName = studentNameInput ? studentNameInput.value.trim().replace(/\s+/g, ' ') : '';
+    if (cleanName.length < 2) {
+      showStatus('Аты-жөніңізді толық және дұрыс енгізіңіз.', true);
       return;
     }
 
-    localStorage.setItem('student_id', studentId);
-    localStorage.setItem('student_name', studentName);
+    const assignedId = syncIdForName(cleanName, true);
 
-    showResult(
-      'success',
-      `${data.message} (${data.record.course_name} — ${data.record.group_name})`
-    );
-  } catch (err) {
-    showResult('error', 'Сервермен байланыс үзілді.');
-  } finally {
-    submitBtn.disabled = false;
-  }
-});
+    try {
+      localStorage.setItem(STORAGE_KEY_LAST_NAME, cleanName);
+    } catch (err) {
+    }
+
+    if (!sessionId || !token) {
+      showStatus('QR-код сілтемесі толық емес. Экрандағы QR-кодты қайта сканерлеңіз.', true);
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const res = await fetch('/api/attendance/check-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionId,
+          token,
+          studentId: assignedId,
+          studentName: cleanName
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        showStatus(data.error || 'Белгілену сәтсіз аяқталды.', true);
+      } else {
+        showStatus(`${data.message || 'Сабаққа қатысуыңыз тіркелді!'} (ID: ${assignedId})`, false);
+      }
+    } catch (err) {
+      showStatus('Серверге қосылу мүмкін болмады.', true);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+}
+
+initSavedStudent();
