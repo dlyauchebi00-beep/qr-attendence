@@ -3,67 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Оқытушы панелі — Сабаққа қатысу</title>
+  <title>Оқытушы панелі — QR Қатысу</title>
   <link rel="stylesheet" href="/styles.css" />
-  <style>
-    .status-banner {
-      margin-top: 12px;
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-weight: 600;
-    }
-    .status-banner.hidden,
-    .hidden {
-      display: none;
-    }
-    .status-banner.success {
-      background: #e8f8ee;
-      color: #166534;
-      border: 1px solid #bbf7d0;
-    }
-    .status-banner.error {
-      background: #fef2f2;
-      color: #991b1b;
-      border: 1px solid #fecaca;
-    }
-    .qr-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      margin: 16px 0;
-      padding: 16px;
-      border-radius: 10px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-    }
-    .actions-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 12px;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 12px;
-    }
-    th, td {
-      padding: 10px 8px;
-      border-bottom: 1px solid #e2e8f0;
-      text-align: left;
-      font-size: 0.92rem;
-    }
-    th {
-      background: #f1f5f9;
-      font-weight: 700;
-    }
-  </style>
 </head>
 <body>
   <main class="container">
     <section class="card">
+      <div class="topbar">
+        <a href="/" class="back-link">← Басты бетке</a>
+        <span style="font-size: 0.85rem; color: #64748b;">08:00 – 13:15 кестесі</span>
+      </div>
+
       <h1>Оқытушы панелі</h1>
+      <p class="subtitle">Пән атауын жазып, топты таңдаңыз — автоматты жаңаратын QR-код ашылады.</p>
 
       <form id="create-session-form">
         <div class="form-group">
@@ -72,7 +24,7 @@
             type="text"
             id="course-name"
             name="courseName"
-            placeholder="Мысалы: Веб-бағдарламалау"
+            placeholder="Мысалы: Алгоритмдер және деректер құрылымы"
             required
           />
         </div>
@@ -86,13 +38,15 @@
           </select>
         </div>
 
-        <button type="submit" class="btn primary">Сессия ашу және QR шығару</button>
+        <button type="submit" id="open-session-btn" class="btn primary">
+          Сессия ашу және QR шығару
+        </button>
       </form>
 
-      <div id="teacher-status" class="status-banner hidden"></div>
+      <div id="teacher-status" class="banner hidden"></div>
 
       <div id="qr-section" class="hidden">
-        <div id="active-session-label" class="status-banner success"></div>
+        <div id="active-session-label" class="banner success"></div>
 
         <div class="qr-box">
           <canvas id="qr-canvas"></canvas>
@@ -104,23 +58,30 @@
           <a id="export-csv-link" class="btn" href="#" download>CSV жүктеу</a>
         </div>
 
-        <h2 style="margin-top: 22px;">Белгіленген студенттер (<span id="attendance-count">0</span>)</h2>
+        <h2>Белгіленген студенттер (<span id="attendance-count">0</span>)</h2>
 
-        <table>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>ID</th>
-              <th>Аты-жөні (Топ)</th>
-              <th>Күйі</th>
-              <th>Уақыты</th>
-            </tr>
-          </thead>
-          <tbody id="attendance-tbody">
-            <tr><td colspan="5">Әзірге ешкім белгіленген жоқ</td></tr>
-          </tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>ID</th>
+                <th>Аты-жөні (Топ)</th>
+                <th>Күйі</th>
+                <th>Уақыты</th>
+              </tr>
+            </thead>
+            <tbody id="attendance-tbody">
+              <tr><td colspan="5">Әзірге ешкім белгіленген жоқ</td></tr>
+            </tbody>
+          </table>
+        </div>
       </div>
+
+      <details class="roster-preview">
+        <summary>Топтар мен студенттер тізімін көру (SW-511b, SW-51b, SW-5b — әрқайсында 25 студент)</summary>
+        <div id="roster-container" class="roster-grid">Жүктелуде...</div>
+      </details>
     </section>
   </main>
 
