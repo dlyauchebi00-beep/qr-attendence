@@ -133,7 +133,7 @@ sessionForm.addEventListener('submit', async (e) => {
     await fetchAndRenderQr();
     await fetchAttendanceList();
 
-    tokenRefreshInterval = setInterval(fetchAndRenderQr, 20000);
+    tokenRefreshInterval = setInterval(fetchAndRenderQr, 120000);
     countdownInterval = setInterval(updateCountdownText, 1000);
     attendancePollInterval = setInterval(fetchAttendanceList, 3000);
   } catch (err) {
