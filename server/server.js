@@ -7,7 +7,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 const TOKEN_SECRET = process.env.TOKEN_SECRET || 'change-this-secret-key-in-production';
-const TOKEN_TTL_SECONDS = 25;
+const TOKEN_TTL_SECONDS = 120;
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
