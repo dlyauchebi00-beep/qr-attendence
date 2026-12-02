@@ -5,48 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Сабаққа қатысуды белгілеу</title>
   <link rel="stylesheet" href="/styles.css" />
-  <style>
-    .status-banner {
-      margin-top: 14px;
-      padding: 12px 14px;
-      border-radius: 8px;
-      font-weight: 500;
-    }
-    .status-banner.hidden {
-      display: none;
-    }
-    .status-banner.success {
-      background: #e8f8ee;
-      color: #166534;
-      border: 1px solid #bbf7d0;
-    }
-    .status-banner.error {
-      background: #fef2f2;
-      color: #991b1b;
-      border: 1px solid #fecaca;
-    }
-    .id-badge {
-      display: inline-block;
-      margin-top: 6px;
-      font-size: 0.9rem;
-      color: #2563eb;
-      font-weight: 600;
-    }
-    .session-box {
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: #f1f5f9;
-      margin-bottom: 16px;
-      font-size: 0.95rem;
-      color: #1e293b;
-    }
-  </style>
 </head>
 <body>
   <main class="container">
     <section class="card">
+      <div class="topbar">
+        <a href="/" class="back-link">← Басты бетке</a>
+        <span style="font-size: 0.85rem; color: #64748b;">QR Белгілену</span>
+      </div>
+
       <h1>Сабаққа қатысуды белгілеу</h1>
-      <div id="session-info" class="session-box">Сессия деректері жүктелуде...</div>
+      <div id="session-info" class="session-card">Сессия деректері жүктелуде...</div>
 
       <form id="checkin-form">
         <div class="form-group">
@@ -59,7 +28,16 @@
             autocomplete="name"
             required
           />
-          <div id="auto-id-badge" class="id-badge">Аты-жөнді жазғанда ID автоматты шығады</div>
+          <div id="auto-id-badge" class="helper-badge">Аты-жөнді жазғанда ID мен топ автоматты шығады</div>
+        </div>
+
+        <div class="form-group">
+          <label for="student-group">Топ</label>
+          <select id="student-group" name="groupName">
+            <option value="SW-511b">SW-511b</option>
+            <option value="SW-51b">SW-51b</option>
+            <option value="SW-5b">SW-5b</option>
+          </select>
         </div>
 
         <div class="form-group">
@@ -78,7 +56,16 @@
         </button>
       </form>
 
-      <div id="checkin-status" class="status-banner hidden"></div>
+      <div id="checkin-status" class="banner hidden"></div>
+
+      <div class="schedule-box" style="margin-top: 20px;">
+        <strong>Сабақ кестесі (08:00–13:15):</strong>
+        <ul class="schedule-list" style="margin-top: 6px;">
+          <li>1-пар: 08:00–09:35 (үзіліс 08:45–08:50), үзіліс 09:35–09:45</li>
+          <li>2-пар: 09:45–11:20 (үзіліс 10:30–10:35), үзіліс 11:20–11:40</li>
+          <li>3-пар: 11:40–13:15 (үзіліс 12:25–12:30)</li>
+        </ul>
+      </div>
     </section>
   </main>
 
