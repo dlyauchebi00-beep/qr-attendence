@@ -258,8 +258,14 @@ if (checkInForm) {
     }
 
     const profile = await resolveStudentProfile(cleanName);
-    const assignedId = (profile && profile.studentId) || (studentIdInput && studentIdInput.value) || fallbackDeterministicId(cleanName);
-    const assignedGroup = (profile && profile.groupName) || (studentGroupSelect && studentGroupSelect.value) || 'SW-511b';
+    const assignedId =
+      (profile && profile.studentId) ||
+      (studentIdInput && studentIdInput.value) ||
+      fallbackDeterministicId(cleanName);
+    const assignedGroup =
+      (profile && profile.groupName) ||
+      (studentGroupSelect && studentGroupSelect.value) ||
+      'SW-511b';
 
     try {
       localStorage.setItem(STORAGE_KEY_LAST_NAME, cleanName);
