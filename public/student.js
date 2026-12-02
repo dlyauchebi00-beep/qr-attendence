@@ -5,6 +5,11 @@ const autoIdBadge = document.getElementById('auto-id-badge');
 const statusBox = document.getElementById('checkin-status');
 const submitBtn = document.getElementById('checkin-submit-btn');
 
+const sessionInfoEl =
+  document.getElementById('session-info') ||
+  document.getElementById('session-details') ||
+  document.getElementById('session-meta');
+
 const STORAGE_KEY_BY_NAME = 'qr_attendance_student_ids_v1';
 const STORAGE_KEY_LAST_NAME = 'qr_attendance_last_student_name_v1';
 
@@ -82,6 +87,37 @@ function showStatus(message, isError = false) {
   statusBox.textContent = message;
   statusBox.classList.remove('hidden', 'error', 'success');
   statusBox.classList.add(isError ? 'error' : 'success');
+}
+
+function setSessionText(text) {
+  if (sessionInfoEl) {
+    sessionInfoEl.textContent = text;
+  }
+}
+
+async function loadSessionDetails() {
+  if (!sessionId) {
+    setSessionText('Сессия ID табылмады. QR-кодты қайта сканерлеңіз.');
+    return;
+  }
+
+  setSessionText('Сессия деректері жүктелуде...');
+
+  try {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/attendance`);
+    const data = await res.json();
+
+    if (!res.ok || !data.session) {
+      setSessionText(data.error || 'Сессия деректерін алу мүмкін болмады.');
+      return;
+    }
+
+    const { course_name, group_name, is_active } = data.session;
+    const statusText = is_active ? 'Белсенді' : 'Аяқталған';
+    setSessionText(`Пән: ${course_name} | Топ: ${group_name} (${statusText})`);
+  } catch (err) {
+    setSessionText('Сессия деректерін жүктеу кезінде желі қатесі шықты.');
+  }
 }
 
 function initSavedStudent() {
@@ -163,4 +199,5 @@ if (checkInForm) {
   });
 }
 
+loadSessionDetails();
 initSavedStudent();
