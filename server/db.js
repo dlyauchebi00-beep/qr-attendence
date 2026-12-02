@@ -18,9 +18,19 @@ db.exec(`
     session_id TEXT NOT NULL,
     student_id TEXT NOT NULL,
     student_name TEXT NOT NULL,
+    group_name TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Уақытында',
     marked_at TEXT NOT NULL,
     UNIQUE(session_id, student_id)
   );
 `);
+
+const attendanceColumns = db.prepare(`PRAGMA table_info(attendance)`).all().map((c) => c.name);
+if (!attendanceColumns.includes('group_name')) {
+  db.exec(`ALTER TABLE attendance ADD COLUMN group_name TEXT NOT NULL DEFAULT 'SW-511b'`);
+}
+if (!attendanceColumns.includes('status')) {
+  db.exec(`ALTER TABLE attendance ADD COLUMN status TEXT NOT NULL DEFAULT 'Уақытында'`);
+}
 
 module.exports = db;
