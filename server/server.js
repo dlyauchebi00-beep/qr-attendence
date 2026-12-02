@@ -12,6 +12,19 @@ const TOKEN_TTL_SECONDS = 120;
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
+function normalizeStudentName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ');
+}
+
+function generateDeterministicId(normalizedName) {
+  const hash = crypto
+    .createHmac('sha256', TOKEN_SECRET)
+    .update(normalizedName.toLowerCase())
+    .digest('hex');
+  const num = parseInt(hash.slice(0, 8), 16) % 900000 + 100000;
+  return `STU-${num}`;
+}
+
 function generateSignedToken(sessionId, expiresAtUnix) {
   const payload = `${sessionId}.${expiresAtUnix}`;
   const signature = crypto
@@ -173,17 +186,15 @@ app.get('/api/sessions/:sessionId/export.csv', (req, res) => {
 });
 
 app.post('/api/attendance/check-in', (req, res) => {
-  const { sessionId, token, studentId, studentName } = req.body || {};
+  const { sessionId, token, studentName } = req.body || {};
 
-  if (!sessionId || !studentId || !studentName) {
-    return res.status(400).json({ error: 'Сессия, студент ID-і және аты-жөні міндетті.' });
+  if (!sessionId || !studentName) {
+    return res.status(400).json({ error: 'Сессия мен аты-жөні міндетті.' });
   }
 
-  const cleanStudentId = String(studentId).trim();
-  const cleanStudentName = String(studentName).trim();
-
-  if (cleanStudentId.length < 2 || cleanStudentName.length < 2) {
-    return res.status(400).json({ error: 'Студент ID-і мен аты-жөнін дұрыс енгізіңіз.' });
+  const cleanStudentName = normalizeStudentName(studentName);
+  if (cleanStudentName.length < 2) {
+    return res.status(400).json({ error: 'Аты-жөніңізді дұрыс енгізіңіз.' });
   }
 
   const session = db.prepare('SELECT * FROM sessions WHERE id = ?').get(sessionId);
@@ -200,13 +211,27 @@ app.post('/api/attendance/check-in', (req, res) => {
     return res.status(401).json({ error: tokenCheck.reason });
   }
 
-  const existing = db.prepare(`
-    SELECT id, marked_at FROM attendance WHERE session_id = ? AND student_id = ?
-  `).get(sessionId, cleanStudentId);
+  // 1. Осы аты-жөнге бұрын ID берілген-берілмегенін базадан іздеу, болмаса тұрақты 1 ID жасау
+  const previousRecord = db.prepare(`
+    SELECT student_id FROM attendance WHERE LOWER(TRIM(student_name)) = LOWER(?) LIMIT 1
+  `).get(cleanStudentName);
 
-  if (existing) {
+  const assignedStudentId = previousRecord
+    ? previousRecord.student_id
+    : generateDeterministicId(cleanStudentName);
+
+  // 2. Осы сессияда дәл осы ID немесе осы аты-жөн бұрын белгіленген бе — тексеру
+  const existingInSession = db.prepare(`
+    SELECT id, student_id, student_name, marked_at
+    FROM attendance
+    WHERE session_id = ?
+      AND (student_id = ? OR LOWER(TRIM(student_name)) = LOWER(?))
+    LIMIT 1
+  `).get(sessionId, assignedStudentId, cleanStudentName);
+
+  if (existingInSession) {
     return res.status(409).json({
-      error: `Сіз (${cleanStudentId}) бұл сабақта ${new Date(existing.marked_at).toLocaleTimeString()} уақытында белгіленгенсіз.`
+      error: `«${cleanStudentName}» (${existingInSession.student_id}) бұл сабақта ${new Date(existingInSession.marked_at).toLocaleTimeString()} уақытында әлдеқашан белгіленген. Қайта кіруге болмайды!`
     });
   }
 
@@ -216,13 +241,13 @@ app.post('/api/attendance/check-in', (req, res) => {
     db.prepare(`
       INSERT INTO attendance (session_id, student_id, student_name, marked_at)
       VALUES (?, ?, ?, ?)
-    `).run(sessionId, cleanStudentId, cleanStudentName, markedAt);
+    `).run(sessionId, assignedStudentId, cleanStudentName, markedAt);
 
     return res.status(201).json({
       ok: true,
       message: 'Сабаққа қатысуыңыз сәтті тіркелді!',
       record: {
-        student_id: cleanStudentId,
+        student_id: assignedStudentId,
         student_name: cleanStudentName,
         marked_at: markedAt,
         course_name: session.course_name,
@@ -231,7 +256,7 @@ app.post('/api/attendance/check-in', (req, res) => {
     });
   } catch (err) {
     if (err && err.code === 'SQLITE_CONSTRAINT_UNIQUE') {
-      return res.status(409).json({ error: 'Бұл студент осы сессияда әлдеқашан белгіленген.' });
+      return res.status(409).json({ error: 'Бұл студент осы сессияда әлдеқашан белгіленген. Қайта кіруге болмайды!' });
     }
     console.error('Check-in error:', err);
     return res.status(500).json({ error: 'Серверде қате шықты.' });
