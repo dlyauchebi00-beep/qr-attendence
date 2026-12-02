@@ -3,82 +3,128 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Оқытушы панелі — QR қатысу</title>
+  <title>Оқытушы панелі — Сабаққа қатысу</title>
   <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .status-banner {
+      margin-top: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+    .status-banner.hidden,
+    .hidden {
+      display: none;
+    }
+    .status-banner.success {
+      background: #e8f8ee;
+      color: #166534;
+      border: 1px solid #bbf7d0;
+    }
+    .status-banner.error {
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0;
+      padding: 16px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 12px;
+    }
+    th, td {
+      padding: 10px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      font-size: 0.92rem;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: 700;
+    }
+  </style>
 </head>
 <body>
-  <div class="container">
-    <header class="header">
+  <main class="container">
+    <section class="card">
       <h1>Оқытушы панелі</h1>
-      <nav class="nav-links">
-        <a href="/">Басты бет</a>
-        <a href="/student.html">Студент беті</a>
-      </nav>
-    </header>
 
-    <div class="card" id="create-session-card">
-      <h2>Жаңа сабақ сессиясын бастау</h2>
-      <form id="session-form" style="margin-top: 14px;">
-        <div class="grid-2">
-          <div class="form-group">
-            <label for="course-name">Пән атауы</label>
-            <input type="text" id="course-name" placeholder="Мысалы: Веб-бағдарламалау" required />
-          </div>
-          <div class="form-group">
-            <label for="group-name">Топ</label>
-            <input type="text" id="group-name" placeholder="Мысалы: IT-2304" required />
-          </div>
+      <form id="create-session-form">
+        <div class="form-group">
+          <label for="course-name">Пән атауы</label>
+          <input
+            type="text"
+            id="course-name"
+            name="courseName"
+            placeholder="Мысалы: Веб-бағдарламалау"
+            required
+          />
         </div>
-        <button type="submit">Сессияны ашу және QR шығару</button>
+
+        <div class="form-group">
+          <label for="group-name">Топ</label>
+          <select id="group-name" name="groupName">
+            <option value="SW-511b">SW-511b</option>
+            <option value="SW-51b">SW-51b</option>
+            <option value="SW-5b">SW-5b</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn primary">Сессия ашу және QR шығару</button>
       </form>
-      <div id="create-error" class="alert error hidden"></div>
-    </div>
 
-    <div id="active-session-panel" class="hidden">
-      <div class="grid-2">
-        <div class="card">
-          <h2 id="session-title">Сессия</h2>
-          <p id="session-meta" style="color: var(--muted); margin-bottom: 14px;"></p>
+      <div id="teacher-status" class="status-banner hidden"></div>
 
-          <div class="qr-box">
-            <img id="qr-image" alt="QR Code" class="hidden" />
-            <p id="qr-placeholder">QR-код жүктелуде...</p>
-            <p class="timer-text" id="qr-countdown"></p>
-          </div>
+      <div id="qr-section" class="hidden">
+        <div id="active-session-label" class="status-banner success"></div>
 
-          <div style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap;">
-            <button type="button" class="secondary" id="refresh-qr-btn">Кодты қазір жаңарту</button>
-            <button type="button" class="danger" id="close-session-btn">Сессияны жабу</button>
-          </div>
+        <div class="qr-box">
+          <canvas id="qr-canvas"></canvas>
+          <div>Жаңартылуға қалған уақыт: <strong id="countdown">120 сек</strong></div>
         </div>
 
-        <div class="card">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <h2>Белгіленген студенттер (<span id="attendance-count">0</span>)</h2>
-            <a id="export-csv-link" class="btn" href="#" download>CSV жүктеу</a>
-          </div>
-
-          <div style="overflow-x: auto;">
-            <table>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Аты-жөні</th>
-                  <th>Уақыты</th>
-                </tr>
-              </thead>
-              <tbody id="attendance-tbody">
-                <tr>
-                  <td colspan="3" style="color: var(--muted);">Әзірге ешкім белгіленген жоқ.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+        <div class="actions-row">
+          <button type="button" id="close-session-btn" class="btn">Сессияны жабу</button>
+          <a id="export-csv-link" class="btn" href="#" download>CSV жүктеу</a>
         </div>
+
+        <h2 style="margin-top: 22px;">Белгіленген студенттер (<span id="attendance-count">0</span>)</h2>
+
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>ID</th>
+              <th>Аты-жөні (Топ)</th>
+              <th>Күйі</th>
+              <th>Уақыты</th>
+            </tr>
+          </thead>
+          <tbody id="attendance-tbody">
+            <tr><td colspan="5">Әзірге ешкім белгіленген жоқ</td></tr>
+          </tbody>
+        </table>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
   <script src="/teacher.js"></script>
 </body>
 </html>
