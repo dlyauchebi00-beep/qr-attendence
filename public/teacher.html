@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Оқытушы панелі — QR қатысу</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>Оқытушы панелі</h1>
+      <nav class="nav-links">
+        <a href="/">Басты бет</a>
+        <a href="/student.html">Студент беті</a>
+      </nav>
+    </header>
+
+    <div class="card" id="create-session-card">
+      <h2>Жаңа сабақ сессиясын бастау</h2>
+      <form id="session-form" style="margin-top: 14px;">
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="course-name">Пән атауы</label>
+            <input type="text" id="course-name" placeholder="Мысалы: Веб-бағдарламалау" required />
+          </div>
+          <div class="form-group">
+            <label for="group-name">Топ</label>
+            <input type="text" id="group-name" placeholder="Мысалы: IT-2304" required />
+          </div>
+        </div>
+        <button type="submit">Сессияны ашу және QR шығару</button>
+      </form>
+      <div id="create-error" class="alert error hidden"></div>
+    </div>
+
+    <div id="active-session-panel" class="hidden">
+      <div class="grid-2">
+        <div class="card">
+          <h2 id="session-title">Сессия</h2>
+          <p id="session-meta" style="color: var(--muted); margin-bottom: 14px;"></p>
+
+          <div class="qr-box">
+            <img id="qr-image" alt="QR Code" class="hidden" />
+            <p id="qr-placeholder">QR-код жүктелуде...</p>
+            <p class="timer-text" id="qr-countdown"></p>
+          </div>
+
+          <div style="margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <button type="button" class="secondary" id="refresh-qr-btn">Кодты қазір жаңарту</button>
+            <button type="button" class="danger" id="close-session-btn">Сессияны жабу</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <h2>Белгіленген студенттер (<span id="attendance-count">0</span>)</h2>
+            <a id="export-csv-link" class="btn" href="#" download>CSV жүктеу</a>
+          </div>
+
+          <div style="overflow-x: auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Аты-жөні</th>
+                  <th>Уақыты</th>
+                </tr>
+              </thead>
+              <tbody id="attendance-tbody">
+                <tr>
+                  <td colspan="3" style="color: var(--muted);">Әзірге ешкім белгіленген жоқ.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/teacher.js"></script>
+</body>
+</html>
