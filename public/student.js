@@ -7,8 +7,8 @@ const statusBox = document.getElementById('checkin-status');
 const submitBtn = document.getElementById('checkin-submit-btn');
 const sessionInfoEl = document.getElementById('session-info');
 
-const STORAGE_KEY_BY_NAME = 'qr_attendance_student_profile_v2';
-const STORAGE_KEY_LAST_NAME = 'qr_attendance_last_student_name_v2';
+const STORAGE_KEY_BY_NAME = 'qr_attendance_student_profile_v3';
+const STORAGE_KEY_LAST_NAME = 'qr_attendance_last_student_name_v3';
 
 const params = new URLSearchParams(window.location.search);
 const sessionId = (params.get('sessionId') || '').trim();
@@ -30,7 +30,7 @@ function loadProfileMap() {
     const raw = localStorage.getItem(STORAGE_KEY_BY_NAME);
     const parsed = raw ? JSON.parse(raw) : {};
     return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch (err) {
+  } catch (_) {
     return {};
   }
 }
@@ -38,7 +38,7 @@ function loadProfileMap() {
 function saveProfileMap(map) {
   try {
     localStorage.setItem(STORAGE_KEY_BY_NAME, JSON.stringify(map));
-  } catch (err) {
+  } catch (_) {
   }
 }
 
@@ -87,7 +87,7 @@ async function resolveStudentProfile(rawName) {
     applyStudentDisplay({
       id: map[key].id,
       groupName: map[key].groupName || (studentGroupSelect ? studentGroupSelect.value : 'SW-511b'),
-      noteText: `Сақталған ID: ${map[key].id} | Топ: ${map[key].groupName || 'SW-511b'}`
+      noteText: `ID: ${map[key].id} | Топ: ${map[key].groupName || 'SW-511b'}`
     });
   } else {
     const tempId = fallbackDeterministicId(cleanName);
@@ -111,42 +111,36 @@ async function resolveStudentProfile(rawName) {
         }
 
         const resolvedId = data.student.studentId;
-        const resolvedGroup = data.student.groupName || (studentGroupSelect ? studentGroupSelect.value : 'SW-511b');
+        const resolvedGroup =
+          data.student.groupName || (studentGroupSelect ? studentGroupSelect.value : 'SW-511b');
 
-        map[key] = {
-          id: resolvedId,
-          groupName: resolvedGroup
-        };
+        map[key] = { id: resolvedId, groupName: resolvedGroup };
         saveProfileMap(map);
 
         applyStudentDisplay({
           id: resolvedId,
           groupName: resolvedGroup,
           noteText: data.student.fromRoster
-            ? `Тізімнен табылды — ID: ${resolvedId} | Топ: ${resolvedGroup}`
+            ? `Тізімнен анықталды — ID: ${resolvedId} | Топ: ${resolvedGroup}`
             : `ID: ${resolvedId} | Топ: ${resolvedGroup}`
         });
 
-        return {
-          studentId: resolvedId,
-          groupName: resolvedGroup
-        };
+        return { studentId: resolvedId, groupName: resolvedGroup };
       }
     }
-  } catch (err) {
+  } catch (_) {
   }
 
   const currentMap = loadProfileMap();
   const finalId = (currentMap[key] && currentMap[key].id) || fallbackDeterministicId(cleanName);
-  const finalGroup = (currentMap[key] && currentMap[key].groupName) || (studentGroupSelect ? studentGroupSelect.value : 'SW-511b');
+  const finalGroup =
+    (currentMap[key] && currentMap[key].groupName) ||
+    (studentGroupSelect ? studentGroupSelect.value : 'SW-511b');
 
   currentMap[key] = { id: finalId, groupName: finalGroup };
   saveProfileMap(currentMap);
 
-  return {
-    studentId: finalId,
-    groupName: finalGroup
-  };
+  return { studentId: finalId, groupName: finalGroup };
 }
 
 function setSessionText(text, isLoaded = false) {
@@ -159,7 +153,7 @@ function setSessionText(text, isLoaded = false) {
 
 async function loadSessionDetails() {
   if (!sessionId) {
-    setSessionText('Сессия ID табылмады. Экрандағы QR-кодты қайта сканерлеңіз.', false);
+    setSessionText('Сессия ID табылмады. Экрандағы QR-кодты сканерлеңіз.', false);
     return;
   }
 
@@ -184,7 +178,7 @@ async function loadSessionDetails() {
     const groupName = data.session.group_name || 'Топ көрсетілмеген';
     const statusLabel = data.session.is_active ? 'Белсенді' : 'Аяқталған';
     setSessionText(`Пән: ${courseName} | Топ: ${groupName} (${statusLabel})`, true);
-  } catch (err) {
+  } catch (_) {
     if (!loadedSessionText) {
       setSessionText('Сессия деректерін жүктеу кезінде желі қатесі шықты.', false);
     }
@@ -209,7 +203,7 @@ function initSavedStudent() {
       studentNameInput.value = lastName;
       resolveStudentProfile(lastName);
     }
-  } catch (err) {
+  } catch (_) {
   }
 }
 
@@ -234,10 +228,7 @@ if (studentGroupSelect && studentNameInput) {
     if (!key) return;
     const map = loadProfileMap();
     const existingId = (map[key] && map[key].id) || fallbackDeterministicId(cleanName);
-    map[key] = {
-      id: existingId,
-      groupName: studentGroupSelect.value
-    };
+    map[key] = { id: existingId, groupName: studentGroupSelect.value };
     saveProfileMap(map);
     applyStudentDisplay({
       id: existingId,
@@ -272,7 +263,7 @@ if (checkInForm) {
       const map = loadProfileMap();
       map[normalizeNameKey(cleanName)] = { id: assignedId, groupName: assignedGroup };
       saveProfileMap(map);
-    } catch (err) {
+    } catch (_) {
     }
 
     if (!sessionId || !token) {
@@ -307,7 +298,7 @@ if (checkInForm) {
       }
 
       await loadSessionDetails();
-    } catch (err) {
+    } catch (_) {
       showStatus('Серверге қосылу мүмкін болмады.', true);
     } finally {
       if (submitBtn) submitBtn.disabled = false;
