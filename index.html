@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Attendance System</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#eef3f8;color:#17345a}
+header{background:#123b70;color:white;text-align:center;padding:25px}
+header h1{margin:0}
+main{max-width:850px;margin:35px auto;padding:15px}
+.card{background:white;padding:25px;border-radius:18px;margin-bottom:20px;box-shadow:0 5px 20px #0001}
+button{background:#1769d2;color:white;border:0;padding:14px 22px;border-radius:10px;cursor:pointer;margin:5px;font-size:16px}
+button:hover{background:#0b4c9f}
+input{width:100%;padding:14px;margin:10px 0 18px;border:1px solid #ccd5e1;border-radius:9px;font-size:16px}
+.hidden{display:none}
+.center{text-align:center}
+#qr img{width:220px;margin:20px}
+table{width:100%;border-collapse:collapse}
+td,th{padding:12px;border-bottom:1px solid #ddd;text-align:left}
+</style>
+</head>
+<body>
+<header>
+<h1>QR Attendance System</h1>
+<p>Студенттердің сабаққа қатысу жүйесі</p>
+</header>
+<main>
+<section class="card center" id="home">
+<h2>Жүйеге қош келдіңіз!</h2>
+<p>Өз рөліңізді таңдаңыз</p>
+<button onclick="openPage('teacher')">Оқытушы</button>
+<button onclick="openPage('student')">Студент</button>
+</section>
+
+<section class="card hidden" id="teacher">
+<h2>Оқытушы панелі</h2>
+<button onclick="createQR()">QR код жасау</button>
+<div id="qr"></div>
+<p id="lesson"></p>
+<h3>Қатысқан студенттер</h3>
+<div id="list">Әзірге студент жоқ.</div>
+<button onclick="openPage('home')">Артқа</button>
+</section>
+
+<section class="card hidden" id="student">
+<h2>Студент тіркелуі</h2>
+<label>Аты-жөніңіз</label>
+<input id="name" placeholder="Аты-жөніңізді енгізіңіз">
+<label>Тобыңыз</label>
+<input id="group" placeholder="Тобыңызды енгізіңіз">
+<button onclick="register()">Қатысуды белгілеу</button>
+<p id="message"></p>
+<button onclick="openPage('home')">Артқа</button>
+</section>
+</main>
+
+<script>
+let session="";
+let students=[];
+
+function openPage(page){
+document.querySelectorAll("main section").forEach(s=>s.classList.add("hidden"));
+document.getElementById(page).classList.remove("hidden");
+}
+
+function createQR(){
+session="SABAK-"+Date.now();
+let link=location.origin+location.pathname+"?session="+session;
+document.getElementById("qr").innerHTML=
+'<img alt="QR код" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(link)+'">';
+document.getElementById("lesson").innerText="Сабақ коды: "+session;
+}
+
+function register(){
+let name=document.getElementById("name").value.trim();
+let group=document.getElementById("group").value.trim();
+if(!name||!group){
+document.getElementById("message").innerText="Барлық жолды толтырыңыз!";
+return;
+}
+students.push({name,group});
+document.getElementById("message").innerText="Қатысу белгіленді!";
+document.getElementById("name").value="";
+document.getElementById("group").value="";
+showStudents();
+}
+
+function showStudents(){
+let html="<table><tr><th>№</th><th>Аты-жөні</th><th>Тобы</th></tr>";
+students.forEach((s,i)=>{
+html+="<tr><td>"+(i+1)+"</td><td>"+s.name+"</td><td>"+s.group+"</td></tr>";
+});
+html+="</table>";
+document.getElementById("list").innerHTML=html;
+}
+</script>
+</body>
+</html>
