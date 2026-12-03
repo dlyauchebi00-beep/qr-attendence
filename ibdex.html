@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Attendance</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#eef3f8;color:#172033}
+header{background:#123b70;color:white;text-align:center;padding:24px}
+header h1{margin:0 0 8px;font-size:25px}
+main{max-width:850px;margin:25px auto;padding:15px}
+.card{background:white;padding:24px;border-radius:16px;margin-bottom:18px;box-shadow:0 5px 20px #0001}
+.tabs{display:flex;gap:10px;margin-bottom:18px}
+button{border:0;padding:13px 18px;border-radius:9px;background:#1769d2;color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#dce8f7;color:#123b70}
+input{width:100%;padding:14px;margin:8px 0 15px;border:1px solid #cbd5e1;border-radius:9px;font-size:16px}
+label{font-weight:bold}
+.hidden{display:none}
+#message{font-weight:bold;margin-top:15px}
+#qrcode{display:flex;justify-content:center;margin:20px}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{padding:11px;border-bottom:1px solid #e3e8ef;text-align:left}
+th{background:#eaf1fa}
+.table-wrap{overflow-x:auto}
+.small{color:#64748b;font-size:13px}
+@media(max-width:550px){.tabs{flex-direction:column}.card{padding:17px}header h1{font-size:21px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>QR Attendance System</h1>
+  <div>Студенттердің сабаққа қатысуын бақылау</div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button onclick="showPage('student')">Студент</button>
+    <button class="secondary" onclick="showPage('teacher')">Оқытушы</button>
+  </div>
+
+  <section id="student" class="card">
+    <h2>Студент тіркеуі</h2>
+    <p>Аты-жөніңіз бен тобыңызды енгізіңіз.</p>
+
+    <label>Аты-жөні</label>
+    <input id="studentName" placeholder="Мысалы: Айдос Нұрлан">
+
+    <label>Тобы</label>
+    <input id="studentGroup" placeholder="Мысалы: ИС-23">
+
+    <button onclick="register()">ҚАТЫСТЫМ</button>
+    <div id="message"></div>
+  </section>
+
+  <section id="teacher" class="card hidden">
+    <h2>Оқытушы бөлімі</h2>
+    <label>PIN код</label>
+    <input id="pin" type="password" placeholder="PIN кодты енгізіңіз">
+    <button onclick="loadStudents()">Тізімді көрсету</button>
+    <p class="small">Бастапқы PIN: 2468. Оны Code.gs ішінен өзгертіңіз.</p>
+
+    <div id="teacherMessage"></div>
+    <div id="studentList" class="table-wrap"></div>
+    <button id="refreshButton" class="secondary hidden" onclick="loadStudents()">Жаңарту</button>
+  </section>
+
+  <section class="card">
+    <h3>Студенттерге арналған QR-код</h3>
+    <p class="small">Студенттер осы QR-кодты телефонмен сканерлеп, тіркеле алады.</p>
+    <div id="qrcode"></div>
+  </section>
+</main>
+
+<script>
+function showPage(page) {
+  document.getElementById("student").classList.toggle("hidden", page !== "student");
+  document.getElementById("teacher").classList.toggle("hidden", page !== "teacher");
+}
+
+function register() {
+  const name = document.getElementById("studentName").value.trim();
+  const group = document.getElementById("studentGroup").value.trim();
+  const message = document.getElementById("message");
+
+  if (!name || !group) {
+    message.style.color = "red";
+    message.textContent = "Аты-жөніңіз бен тобыңызды енгізіңіз!";
+    return;
+  }
+
+  message.style.color = "#1769d2";
+  message.textContent = "Тіркеліп жатыр...";
+
+  google.script.run
+    .withSuccessHandler(result => {
+      message.style.color = "green";
+      message.textContent = result;
+      document.getElementById("studentName").value = "";
+      document.getElementById("studentGroup").value = "";
+    })
+    .withFailureHandler(error => {
+      message.style.color = "red";
+      message.textContent = error.message;
+    })
+    .registerStudent({name, group});
+}
+
+function loadStudents() {
+  const pin = document.getElementById("pin").value;
+  const message = document.getElementById("teacherMessage");
+  message.textContent = "Тізім жүктелуде...";
+
+  google.script.run
+    .withSuccessHandler(students => {
+      message.textContent = "Тіркелген студенттер саны: " + students.length;
+
+      let html = `<table>
+        <tr><th>№</th><th>Аты-жөні</th><th>Тобы</th><th>Күні</th><th>Уақыты</th></tr>`;
+
+      students.forEach(s => {
+        html += `<tr>
+          <td>${escapeHTML(s.number)}</td>
+          <td>${escapeHTML(s.name)}</td>
+          <td>${escapeHTML(s.group)}</td>
+          <td>${escapeHTML(s.date)}</td>
+          <td>${escapeHTML(s.time)}</td>
+        </tr>`;
+      });
+
+      html += "</table>";
+      document.getElementById("studentList").innerHTML = html;
+      document.getElementById("refreshButton").classList.remove("hidden");
+    })
+    .withFailureHandler(error => {
+      message.textContent = error.message;
+      document.getElementById("studentList").innerHTML = "";
+    })
+    .getAttendance(pin);
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, ch => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[ch]);
+}
+
+window.addEventListener("load", () => {
+  new QRCode(document.getElementById("qrcode"), {
+    text: location.href,
+    width: 190,
+    height: 190
+  });
+});
+</script>
+</body>
+</html>
